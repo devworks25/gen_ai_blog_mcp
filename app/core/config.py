@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     mcp_port: int
     # The chat agents reach this gateway here.
     gateway_url: str
+    # The website's address, for the links to posts in the chat.
+    website_url: str
     # The names under which programs may call the gateway.
     allowed_hosts: list[str]
 

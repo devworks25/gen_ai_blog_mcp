@@ -77,8 +77,8 @@ async def test_add_comment_says_that_it_waits(client: Client, fake_blog) -> None
     assert result.structured_content["is_hidden"] is True
 
 
-async def test_ask_blog_returns_answer_and_sources(client: Client, fake_blog) -> None:
-    """The assistant's answer names its documents and posts, and can be continued."""
+async def test_ask_blog_returns_answer_and_posts(client: Client, fake_blog) -> None:
+    """The assistant's answer names the posts it uses, and can be continued."""
     values = {"question": "How long do refunds take?", "session_id": "abc"}
     result = await client.call_tool("ask_blog", values)
     assert result.structured_content == ANSWER

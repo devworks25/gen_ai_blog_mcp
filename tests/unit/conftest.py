@@ -43,12 +43,8 @@ ANSWER = {
     "session_id": "abc",
     "question": "How long do refunds take?",
     "answer": "Refunds take 5 days.",
-    "sources": [
-        {"filename": "faq.pdf", "page": 1, "title": None, "url": None},
-        {"filename": "faq.pdf", "page": 2, "title": None, "url": None},
+    "related_posts": [
         {
-            "filename": None,
-            "page": None,
             "title": "[Test] First post",
             "url": "https://blog.example/posts/first-post",
         },

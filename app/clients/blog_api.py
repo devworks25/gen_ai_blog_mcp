@@ -258,7 +258,7 @@ async def send_question(question: str, session_id: str | None) -> dict[str, Any]
         session_id: The earlier conversation to continue, or None.
 
     Returns:
-        The answer, its sources and the session ID.
+        The answer, its related posts and the session ID.
     """
     body = {"question": question, "session_id": session_id}
     return await send_request(

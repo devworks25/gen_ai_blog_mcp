@@ -15,14 +15,11 @@ Question = Annotated[str, Field(min_length=1, max_length=4000)]
 SessionId = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 
 
-class Source(BaseModel):
-    """A document or a published post that was found for the question."""
+class RelatedPost(BaseModel):
+    """A published post that the answer uses."""
 
-    # A document has a file name and maybe a page, a post has a title and a link.
-    filename: str | None
-    page: int | None
-    title: str | None = None
-    url: str | None = None
+    title: str
+    url: str
 
 
 class Answer(BaseModel):
@@ -31,7 +28,7 @@ class Answer(BaseModel):
     session_id: str
     question: str
     answer: str
-    sources: list[Source]
+    related_posts: list[RelatedPost]
 
 
 # The assistant can also search the web, so it isn't limited to the blog.
@@ -46,6 +43,6 @@ async def ask_blog(question: Question, session_id: SessionId | None = None) -> A
         session_id: The session_id of an earlier answer, to ask a follow-up question.
 
     Returns:
-        The answer, the documents and posts found for it, and the session_id.
+        The answer, the published posts that it uses, and the session_id.
     """
     return Answer.model_validate(await blog_api.send_question(question, session_id))

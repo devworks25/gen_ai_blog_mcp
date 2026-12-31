@@ -14,7 +14,7 @@ from pydantic import BaseModel, SecretStr
 from app.agents import chat, limits, routes, team, tools
 from app.core.config import get_settings
 
-from .conftest import COMMENT, POST, FakeBlogApi, create_token, run
+from .conftest import ANSWER, COMMENT, POST, FakeBlogApi, create_token, run
 
 NEW_POST = {
     "title": "About RAG",
@@ -501,14 +501,14 @@ def test_long_conversations_are_shortened() -> None:
 async def test_question_is_answered_by_the_blog(
     website, blog, model, is_signed_in
 ) -> None:
-    """The assistant's answer goes to the person as it is, with links to its sources."""
+    """The assistant's answer goes to the person as it is, with links to its posts."""
     if not is_signed_in:
         website.headers = {}
     model.agent = "reader"
     model.plan_call("ask_blog", {"question": "How long do refunds take?"})
     answer = await website.say("Refunds?")
     assert answer["reply"] == (
-        "Refunds take 5 days.\n\n**Found in:** faq.pdf, "
+        "Refunds take 5 days.\n\n**Related posts:** "
         "[(Test) First post](https://blog.example/posts/first-post)"
     )
     assert answer["needs_sign_in"] is False
@@ -516,6 +516,27 @@ async def test_question_is_answered_by_the_blog(
     assert len(model.conversations) == 1
     await website.say("Thanks", answer["session_id"])
     assert "Refunds take 5 days." in model.conversations[-1][-2].text
+
+
+async def test_policy_answer_names_no_source(website, blog, model) -> None:
+    """Without a related post, there is only the answer."""
+    policy_answer = {**ANSWER, "related_posts": []}
+    blog.answers["/api/v1/chat"] = httpx.Response(200, json=policy_answer)
+    model.agent = "reader"
+    model.plan_call("ask_blog", {"question": "How long do refunds take?"})
+    assert (await website.say("Refunds?"))["reply"] == "Refunds take 5 days."
+
+
+async def test_posts_come_with_links(website, blog, model) -> None:
+    """The reader gets a ready link for each post, so it needs no address of its own."""
+    model.agent = "reader"
+    for name, arguments in (("list_posts", {}), ("get_post", {"slug": "first-post"})):
+        model.plan_call(name, arguments)
+        await website.say("Posts?")
+        result = model.conversations[-1][-1].text
+        address = f"{get_settings().website_url}/posts/first-post"
+        assert f"[{POST['title']}]({address})" in result
+    assert tools.write_link("[Test] Tea", "/tea") == "[(Test) Tea](/tea)"
 
 
 async def test_reader_finishes_other_parts(website, blog, model) -> None:

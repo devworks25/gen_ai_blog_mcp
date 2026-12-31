@@ -24,6 +24,8 @@ SUCCESS_MESSAGES = {
     "add_comment": "Your comment is sent. It appears once a moderator approves it.",
     "delete_post": "The post was deleted.",
 }
+# The AI gets a ready link for each of their posts, because it would invent addresses.
+PUBLIC_POST_TOOLS = ("get_post", "list_posts", "search_posts")
 # The tools tell AI apps to ask before deleting. Here, the website asks with a button.
 APPROVAL_NOTE = (
     "In this chat, the website itself asks the person to approve this call. "
@@ -108,9 +110,29 @@ async def run_tool(gateway: Client, tool_call: ToolCall | InvalidToolCall) -> st
         ValueError: If the AI sent broken values.
     """
     result = await gateway.call_tool(tool_call["name"], read_arguments(tool_call))
-    return json.dumps(result.structured_content, ensure_ascii=False)[
-        :MAX_TOOL_TEXT_LENGTH
-    ]
+    content = result.structured_content
+    if tool_call["name"] in PUBLIC_POST_TOOLS:
+        # A list of posts has them in "data", get_post returns the post itself.
+        for post in content.get("data", [content]):
+            address = f"{get_settings().website_url.rstrip('/')}/posts/{post['slug']}"
+            # The link replaces the title. With both, the AI mixes them up.
+            post["link"] = write_link(post.pop("title"), address)
+    return json.dumps(content, ensure_ascii=False)[:MAX_TOOL_TEXT_LENGTH]
+
+
+def write_link(title: str, address: str) -> str:
+    """Write a link to a post in Markdown.
+
+    Args:
+        title: The post's title.
+        address: The post's address.
+
+    Returns:
+        The link.
+    """
+    # A title is written by a user, so it must not end the link early.
+    safe_title = title.replace("[", "(").replace("]", ")")
+    return f"[{safe_title}]({address})"
 
 
 async def ask_assistant(gateway: Client, tool_call: ToolCall | InvalidToolCall) -> str:
@@ -121,7 +143,7 @@ async def ask_assistant(gateway: Client, tool_call: ToolCall | InvalidToolCall) 
         tool_call: The AI's call of ask_blog.
 
     Returns:
-        The answer in Markdown, followed by the documents and posts found for it.
+        The answer in Markdown, followed by links to the posts that it uses.
 
     Raises:
         ToolError: If the gateway or the API refuses. The message is safe to show.
@@ -129,31 +151,21 @@ async def ask_assistant(gateway: Client, tool_call: ToolCall | InvalidToolCall) 
     """
     result = await gateway.call_tool("ask_blog", read_arguments(tool_call))
     answer = result.structured_content
-    sources = describe_sources(answer["sources"])
-    return f"{answer['answer']}\n\n{sources}" if sources else answer["answer"]
+    posts = describe_posts(answer["related_posts"])
+    return f"{answer['answer']}\n\n{posts}" if posts else answer["answer"]
 
 
-def describe_sources(sources: list[dict[str, Any]]) -> str:
-    """List where the assistant looked, in one line of Markdown.
+def describe_posts(posts: list[dict[str, str]]) -> str:
+    """List the posts that an answer uses, in one line of Markdown.
 
     Args:
-        sources: The sources of an answer. A post has a link, a document has pages.
+        posts: The posts with their titles and links.
 
     Returns:
-        The line. Empty if nothing was found.
+        The line. Empty if the answer uses no post.
     """
-    names = []
-    for source in sources:
-        if source["url"]:
-            # A title is written by a user, so it must not end the link early.
-            title = source["title"].replace("[", "(").replace("]", ")")
-            name = f"[{title}]({source['url']})"
-        else:
-            name = source["filename"]
-        # Several pages of one document are one source for the person.
-        if name not in names:
-            names.append(name)
-    return f"**Found in:** {', '.join(names)}" if names else ""
+    links = [write_link(post["title"], post["url"]) for post in posts]
+    return f"**Related posts:** {', '.join(links)}" if links else ""
 
 
 def read_arguments(tool_call: ToolCall | InvalidToolCall) -> dict[str, Any]:

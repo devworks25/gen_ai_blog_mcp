@@ -37,7 +37,7 @@ The agents never call the blog API. They use the MCP tools at `/me/mcp`, like ev
 
 ## Questions about policies and posts
 
-The reader passes such a question to the tool `ask_blog`. The blog's own assistant answers it from the policies and the published posts, and the program adds a line with the sources and their links. This answer goes to the person as it is, because letting the reader write it again would cost time and money. Only if the person asked for something else in the same message, the reader gets the answer and finishes the rest.
+The reader passes such a question to the tool `ask_blog`. The blog's own assistant answers it from the policies and the published posts, and the program adds a line with links to the posts that the answer uses. The names of the policy files are internal, so neither the agents nor `ask_blog` get them. This answer goes to the person as it is, because letting the reader write it again would cost time and money. Only if the person asked for something else in the same message, the reader gets the answer and finishes the rest.
 
 `ask_blog` needs `CHAT_ENABLED=true` in the blog's `.env`. While it is off, the reader uses the other tools.
 
@@ -75,6 +75,7 @@ To give an agent a new ability, [add a tool](add-a-server.md) first. Then add it
 |---|---|---|
 | `OPENAI_API_KEY` | empty | Without it, the chat says that it isn't set up. |
 | `OPENAI_CHAT_MODEL` | required | The AI model of all agents. It must support tools and structured outputs. |
+| `WEBSITE_URL` | required | The website's address, for the links to posts. |
 | `VISITOR_QUESTIONS_PER_HOUR` | required | Messages of one visitor per hour, without a sign-in. |
 | `VISITOR_QUESTIONS_PER_DAY` | required | Messages of all visitors together per day (UTC). A restart begins at 0 again. The blog API's own limit for `ask_blog` survives a restart. |
 | `VISITOR_QUESTION_LENGTH` | required | Longest message of a visitor, in characters. |
