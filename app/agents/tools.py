@@ -80,6 +80,9 @@ async def list_tools(gateway: Client) -> dict[str, dict[str, Any]]:
     """
     tools = {}
     for tool in await gateway.list_tools():
+        if tool.name == "list_posts":
+            # Listing by tag would be a second search, which finds less than ask_blog.
+            tool.input_schema["properties"].pop("tag", None)
         needs_approval = tool.name in SUCCESS_MESSAGES
         description = (
             f"{tool.description}\n\n{APPROVAL_NOTE}"

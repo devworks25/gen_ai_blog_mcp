@@ -36,8 +36,11 @@ and also if the change failed or the person didn't approve it. Then choose who d
 first missing part:
 
 - reader: answers questions about policies, such as shipping, payments and refunds.
-  Finds, explains and summarizes posts and comments, and answers everything else.
-- writer: writes a new post, or improves a draft that the person hasn't approved yet.
+  Finds, explains and summarizes posts and comments, and answers everything else. A
+  message with only a word or a subject, such as "refund" or "Python posts", is a
+  search. It is one single part for the reader.
+- writer: writes a new post if the person asks to write one, or improves a draft that
+  the person hasn't approved yet.
 - manager: writes a comment on a post, or deletes one of the person's own posts.
 - nobody: nothing is missing. The website tells the person about each change, so a
   confirmation or a summary is never missing.
@@ -67,17 +70,20 @@ class Specialist:
 # The gateway has more tools, for example for changing posts. Nobody here gets those.
 SPECIALISTS = {
     "reader": Specialist(
-        "You are the reader. You answer questions, and you find, explain and "
-        "summarize posts and comments. For a question about a policy (such as "
-        "shipping, payments or refunds), or about a subject that posts may explain, "
-        "call ask_blog. Never answer such a question from your own knowledge. Write "
-        "its question in the person's language, and so that it can be understood "
-        "without this conversation. Leave session_id out. Use the other tools only to "
-        "list posts, or for a certain post that the person names and its comments.",
+        "You are the reader. Every search and every question about a subject or a "
+        "policy (such as shipping, payments or refunds) goes to ask_blog, also if the "
+        "person types only a word or looks for posts about something. Never answer "
+        "from your own knowledge or from a list of posts. Write the question for "
+        "ask_blog in the person's language, and so that it can be understood without "
+        "this conversation. If they type only a word, let ask_blog explain it. Leave "
+        "session_id out. Use the other tools only to list the newest posts or the "
+        "person's own posts, and to summarize a post or its comments if the person "
+        "names its title. Find such a post with list_posts and page_size 100, also if "
+        "the title sounds like one of their own. Only then look in list_my_posts.",
+        # Without search_posts, because every search is answered from the RAG.
         (
             "ask_blog",
             "list_posts",
-            "search_posts",
             "get_post",
             "list_comments",
             "list_my_posts",

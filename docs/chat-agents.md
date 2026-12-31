@@ -7,7 +7,7 @@ The chat window of the website talks to a small team of AI agents, built with La
 | Agent | Task | Tools |
 |---|---|---|
 | Supervisor | Chooses who answers a message | none |
-| Reader | Answers questions about policies and posts. Finds, explains and summarizes posts and comments | reading, `ask_blog` |
+| Reader | Answers every search and question with `ask_blog`. Lists the newest posts, and summarizes a named post or its comments | `ask_blog`, reading without `search_posts` |
 | Writer | Writes a new post | reading, `create_post` |
 | Reviewer | Checks a new post once, before the person sees it | none |
 | Manager | Comments, and deletes the person's own posts | reading, `add_comment`, `delete_post` |
@@ -35,11 +35,11 @@ flowchart TD
 
 The agents never call the blog API. They use the MCP tools at `/me/mcp`, like every other AI app.
 
-## Questions about policies and posts
+## Searches and questions
 
-The reader passes such a question to the tool `ask_blog`. The blog's own assistant answers it from the policies and the published posts, and the program adds a line with links to the posts that the answer uses. The names of the policy files are internal, so neither the agents nor `ask_blog` get them. This answer goes to the person as it is, because letting the reader write it again would cost time and money. Only if the person asked for something else in the same message, the reader gets the answer and finishes the rest.
+The reader passes every search and every question to the tool `ask_blog`. It doesn't have the normal search, `search_posts`. The writer and the manager use that only to find the post that a change is about. The blog's own assistant answers it from the policies and the published posts, and the program adds a line with links to the posts that the answer uses. The names of the policy files are internal, so neither the agents nor `ask_blog` get them. This answer goes to the person as it is, because letting the reader write it again would cost time and money. Only if the person asked for something else in the same message, the reader gets the answer and finishes the rest.
 
-`ask_blog` needs `CHAT_ENABLED=true` in the blog's `.env`. While it is off, the reader uses the other tools.
+`ask_blog` needs `CHAT_ENABLED=true` in the blog's `.env`. While it is off, the chat can't answer searches or questions.
 
 ## Without a sign-in
 

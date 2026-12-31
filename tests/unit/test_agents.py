@@ -527,6 +527,24 @@ async def test_policy_answer_names_no_source(website, blog, model) -> None:
     assert (await website.say("Refunds?"))["reply"] == "Refunds take 5 days."
 
 
+async def test_reader_searches_only_with_the_rag(website, blog, model) -> None:
+    """The normal search is no way around ask_blog, also for signed-in people."""
+    model.agent = "reader"
+    model.plan_call("search_posts", {"search": "RAG"})
+    await website.say("RAG")
+    assert model.conversations[-1][-1].text == "There is no such tool."
+    assert "ask_blog" in model.tool_names
+    assert "search_posts" not in model.tool_names
+
+
+async def test_posts_are_not_listed_by_tag(web_app, connect) -> None:
+    """The agents can't use a tag as another way to search."""
+    async with run(web_app), connect("/mcp") as gateway:
+        offered = await tools.list_tools(gateway)
+    values = offered["list_posts"]["function"]["parameters"]["properties"]
+    assert set(values) == {"page", "page_size"}
+
+
 async def test_posts_come_with_links(website, blog, model) -> None:
     """The reader gets a ready link for each post, so it needs no address of its own."""
     model.agent = "reader"
@@ -573,7 +591,6 @@ async def test_visitors_have_only_public_tools(website, blog, model) -> None:
         "get_post",
         "list_comments",
         "list_posts",
-        "search_posts",
     }
     assert blog.requests == []
 
