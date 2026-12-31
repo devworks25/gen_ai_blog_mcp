@@ -78,12 +78,20 @@ async def test_add_comment_says_that_it_waits(client: Client, fake_blog) -> None
 
 
 async def test_ask_blog_returns_answer_and_sources(client: Client, fake_blog) -> None:
-    """The assistant's answer names its documents."""
+    """The assistant's answer names its documents and posts."""
     answer = {
         "session_id": "abc",
         "question": "Who approves posts?",
         "answer": "A moderator.",
-        "sources": [{"filename": "faq.pdf", "page": 1}],
+        "sources": [
+            {"filename": "faq.pdf", "page": 1, "title": None, "url": None},
+            {
+                "filename": None,
+                "page": None,
+                "title": "First post",
+                "url": "https://blog.example/posts/first-post",
+            },
+        ],
     }
     fake_blog.answers["/api/v1/chat"] = httpx.Response(200, json=answer)
     result = await client.call_tool("ask_blog", {"question": "Who approves posts?"})

@@ -74,4 +74,4 @@ The website's web server passes `/agents` on to the gateway, so the browser need
 | `POST /agents/messages` | Send `text`, and the returned `session_id` again for follow-ups |
 | `POST /agents/decision` | Approve or cancel: `session_id`, `proposal_id` and `is_approved` |
 
-The tool `ask_blog` is something else: it asks a separate FAQ assistant in the blog, which is off by default.
+The tool `ask_blog` is something else: it asks a separate assistant in the blog, which answers from the policies and the published posts and is off by default.

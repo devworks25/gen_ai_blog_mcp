@@ -16,10 +16,13 @@ SessionId = Annotated[str, Field(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 
 
 class Source(BaseModel):
-    """A document that the answer is based on."""
+    """A document or a published post that was found for the question."""
 
-    filename: str
+    # A document has a file name and maybe a page, a post has a title and a link.
+    filename: str | None
     page: int | None
+    title: str | None = None
+    url: str | None = None
 
 
 class Answer(BaseModel):
@@ -34,15 +37,15 @@ class Answer(BaseModel):
 # The assistant can also search the web, so it isn't limited to the blog.
 @server.tool(annotations={"readOnlyHint": True, "openWorldHint": True})
 async def ask_blog(question: Question, session_id: SessionId | None = None) -> Answer:
-    """Ask the blog's own assistant, which answers from its FAQ documents.
+    """Ask the blog's own assistant about its policies and published posts.
 
-    It doesn't search the posts. Use search_posts for those.
+    Use search_posts or get_post instead to list posts or to read a whole post.
 
     Args:
         question: The question in plain words.
         session_id: The session_id of an earlier answer, to ask a follow-up question.
 
     Returns:
-        The answer, the documents it is based on, and the session_id.
+        The answer, the documents and posts found for it, and the session_id.
     """
     return Answer.model_validate(await blog_api.send_question(question, session_id))
