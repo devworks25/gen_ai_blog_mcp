@@ -100,6 +100,7 @@ This runs all tests, and Ruff, which checks PEP 8 and the docstrings. The integr
 
 ## Guides
 
+- [Working in this project](skills.md): the short guide for developers and AI assistants
 - [Connect Claude](docs/connect-claude.md)
 - [Okta sign-in](docs/okta-setup.md)
 - [Chat agents](docs/chat-agents.md)
