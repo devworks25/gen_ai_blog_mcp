@@ -19,6 +19,7 @@ from langchain_core.messages import (
 )
 
 from app.agents import team, tools
+from app.agents.conversation import find_open_call, shorten_conversation
 from app.agents.schemas import ChatAnswer, Outcome
 from app.agents.tools import Caller
 
@@ -96,7 +97,7 @@ class Chat:
         """
         earlier_messages = self.take_messages()
         messages = list(earlier_messages)
-        open_call = team.find_open_call(messages)
+        open_call = find_open_call(messages)
         if open_call is not None:
             # Writing something else instead of approving counts as "no".
             messages.append(ToolMessage(DECLINED_RESULT, tool_call_id=open_call["id"]))
@@ -123,7 +124,7 @@ class Chat:
         """
         # Taking the messages out stops a double click from acting twice.
         messages = self.take_messages()
-        open_call = team.find_open_call(messages)
+        open_call = find_open_call(messages)
         if open_call is None or open_call["id"] != proposal_id:
             self.save_messages(messages)
             raise ProposalClosedError
@@ -179,7 +180,7 @@ class Chat:
                 gateway, await tools.list_tools(gateway), self.caller.is_signed_in
             )
             state = await team.run_team(messages, context)
-        self.save_messages(team.shorten_conversation(state["messages"]))
+        self.save_messages(shorten_conversation(state["messages"]))
         return ChatAnswer(
             session_id=self.session_id,
             reply=read_reply(state),

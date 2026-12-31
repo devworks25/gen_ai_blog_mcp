@@ -11,7 +11,7 @@ import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, SecretStr
 
-from app.agents import chat, limits, routes, team, tools
+from app.agents import chat, conversation, limits, routes, team, tools
 from app.core.config import get_settings
 
 from .conftest import ANSWER, COMMENT, POST, FakeBlogApi, create_token, run
@@ -492,8 +492,8 @@ def test_long_conversations_are_shortened() -> None:
     call = AIMessage("", tool_calls=[{"name": "list_posts", "args": {}, "id": "a"}])
     result = ToolMessage(json.dumps([]), tool_call_id="a")
     turn = [HumanMessage("Hi"), call, result, AIMessage("Hello")]
-    shortened = team.shorten_conversation(turn * 20)
-    assert len(shortened) <= team.MAX_MESSAGES
+    shortened = conversation.shorten_conversation(turn * 20)
+    assert len(shortened) <= conversation.MAX_MESSAGES
     assert isinstance(shortened[0], HumanMessage)
 
 

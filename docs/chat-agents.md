@@ -48,6 +48,8 @@ Visitors can ask and read. For them, the agents use the public address `/mcp`, w
 | File in `app/agents/` | Content |
 |---|---|
 | `team.py` | The agents and the graph that connects them |
+| `model.py` | The calls to the AI model |
+| `conversation.py` | Shortens and describes the chat history |
 | `prompts.py` | Each agent's task and tools |
 | `tools.py` | How the agents use the gateway |
 | `chat.py` | Conversations and approvals |

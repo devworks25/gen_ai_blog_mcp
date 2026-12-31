@@ -58,6 +58,8 @@ app/
   main.py              Starts the gateway. Start reading here.
   agents/              The AI agents of the website's chat
     team.py            The agents and the LangGraph graph that connects them
+    model.py           The calls to the AI model
+    conversation.py    Shortens and describes the chat history
     prompts.py         Each agent's task and tools
     tools.py           How the agents use the gateway's tools
     chat.py            Conversations, and the changes that the person approves
