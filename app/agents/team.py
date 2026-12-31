@@ -56,6 +56,12 @@ SIGN_IN_REPLY = (
     "comment, or delete your own post, please sign in first."
 )
 SHOWN_ANSWER_NOTE = "The person sees the answer in the next message."
+NOTHING_MISSING = "NOTHING"
+KEPT_ANSWER_NOTE = (
+    "The website shows the person the answer below, word for word, above your text. So "
+    "don't repeat or summarize it. Go on with the other things that the person asked "
+    f"for. If nothing else is missing, write only {NOTHING_MISSING}."
+)
 
 
 class Assignment(BaseModel):
@@ -88,6 +94,8 @@ class TeamState(TypedDict):
     language: str
     # Whether one answer of the blog's assistant is all that the person asked for.
     has_one_part: bool
+    # Its answers to the parts so far. The program adds them to the reader's last text.
+    rag_answers: Annotated[list[str], operator.add]
     needs_sign_in: bool
     ai_calls: Annotated[int, operator.add]
     is_reviewed: bool
@@ -305,7 +313,25 @@ async def work_as_specialist(
     message = await ask_specialist(
         [prompt, *shorten_conversation(state["messages"])], tools
     )
+    if state["rag_answers"] and find_open_call([message]) is None:
+        message = add_answers(state["rag_answers"], message.text)
     return {"messages": [message], "ai_calls": 1}
+
+
+def add_answers(answers: list[str], text: str) -> AIMessage:
+    """Put the answers of the blog's assistant above the reader's own text.
+
+    The reader can't be trusted to pass them on: sometimes it only repeats the question.
+
+    Args:
+        answers: The answers.
+        text: What the reader wrote about the other parts.
+
+    Returns:
+        The complete reply.
+    """
+    is_empty = text.strip(" .\n") in ("", NOTHING_MISSING)
+    return AIMessage("\n\n".join(answers if is_empty else [*answers, text]))
 
 
 def check_permission(
@@ -367,7 +393,9 @@ def pass_on_answer(answer: str, call_id: str, is_complete: bool) -> dict[str, An
         The new messages. An answer at the end goes to the person.
     """
     if not is_complete:
-        return {"ai_calls": 1, "messages": [ToolMessage(answer, tool_call_id=call_id)]}
+        note = f"{KEPT_ANSWER_NOTE}\n\n{answer}"
+        message = ToolMessage(note, tool_call_id=call_id)
+        return {"ai_calls": 1, "messages": [message], "rag_answers": [answer]}
     note = ToolMessage(SHOWN_ANSWER_NOTE, tool_call_id=call_id)
     return {"ai_calls": 1, "messages": [note, AIMessage(answer)]}
 
@@ -504,6 +532,7 @@ async def run_team(messages: list[AnyMessage], context: TeamContext) -> TeamStat
         agent="",
         language="",
         has_one_part=False,
+        rag_answers=[],
         needs_sign_in=False,
         ai_calls=0,
         is_reviewed=False,

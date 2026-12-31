@@ -64,7 +64,8 @@ def read_reply(state: team.TeamState) -> str:
     last_message = state["messages"][-1]
     if isinstance(last_message, AIMessage):
         return last_message.text
-    return UNFINISHED_REPLY
+    # The agents used up their AI calls. The answers so far are still worth showing.
+    return "\n\n".join(state["rag_answers"]) or UNFINISHED_REPLY
 
 
 class Chat:

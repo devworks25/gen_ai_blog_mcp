@@ -558,13 +558,37 @@ async def test_posts_come_with_links(website, blog, model) -> None:
 
 
 async def test_reader_finishes_other_parts(website, blog, model) -> None:
-    """If the person asked for more, the reader gets the answer and goes on."""
+    """The reader adds the other parts, and can't leave out or change the answer."""
     model.agent = "reader"
     model.missing_parts = ["Refunds", "Latest posts"]
     model.plan_call("ask_blog", {"question": "How long do refunds take?"})
     model.plan_call("list_posts", {})
-    assert (await website.say("Refunds, and new posts?"))["reply"] == "Done"
+    reply = (await website.say("Refunds, and new posts?"))["reply"]
+    assert reply.startswith("Refunds take 5 days.\n\n**Related posts:**")
+    assert reply.endswith("\n\nDone")
     assert "Refunds take 5 days." in model.conversations[1][-1].text
+
+
+async def test_answer_survives_the_limit_of_calls(website, blog, model) -> None:
+    """If the reader never finishes, the person still gets the answer it found."""
+    model.agent = "reader"
+    model.missing_parts = ["Refunds", "Latest posts"]
+    model.plan_call("ask_blog", {"question": "How long do refunds take?"})
+    for _ in range(team.MAX_AI_CALLS):
+        model.plan_call("list_posts", {})
+    reply = (await website.say("Refunds, and new posts?"))["reply"]
+    assert reply.startswith("Refunds take 5 days.")
+
+
+async def test_nothing_is_added_to_a_complete_answer(website, blog, model) -> None:
+    """The supervisor may count too many parts. Then the answer stands alone."""
+    model.agent = "reader"
+    model.missing_parts = ["Refunds", "How refunds work"]
+    model.plan_call("ask_blog", {"question": "How long do refunds take?"})
+    model.answers.append(AIMessage(team.NOTHING_MISSING))
+    reply = (await website.say("Refunds?"))["reply"]
+    assert reply.startswith("Refunds take 5 days.")
+    assert team.NOTHING_MISSING not in reply
 
 
 @pytest.mark.parametrize("agent", ["writer", "manager"])

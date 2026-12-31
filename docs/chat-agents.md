@@ -37,7 +37,7 @@ The agents never call the blog API. They use the MCP tools at `/me/mcp`, like ev
 
 ## Searches and questions
 
-The reader passes every search and every question to the tool `ask_blog`. It doesn't have the normal search, `search_posts`. The writer and the manager use that only to find the post that a change is about. The blog's own assistant answers it from the policies and the published posts, and the program adds a line with links to the posts that the answer uses. The names of the policy files are internal, so neither the agents nor `ask_blog` get them. This answer goes to the person as it is, because letting the reader write it again would cost time and money. Only if the person asked for something else in the same message, the reader gets the answer and finishes the rest.
+The reader passes every search and every question to the tool `ask_blog`. It doesn't have the normal search, `search_posts`. The writer and the manager use that only to find the post that a change is about. The blog's own assistant answers it from the policies and the published posts, and the program adds a line with links to the posts that the answer uses. The names of the policy files are internal, so neither the agents nor `ask_blog` get them. This answer goes to the person as it is, because letting the reader write it again would cost time and money. If the person asked for something else in the same message, the reader finishes the rest, and the program puts the assistant's answer unchanged above it.
 
 `ask_blog` needs `CHAT_ENABLED=true` in the blog's `.env`. While it is off, the chat can't answer searches or questions.
 
