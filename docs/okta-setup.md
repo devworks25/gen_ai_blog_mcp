@@ -10,7 +10,7 @@ Writing tools act as the person who is signed in. The gateway uses the same Okta
    http://localhost:8101/auth/callback
    ```
 
-2. Copy `.env.example` to `.env`, and fill in `OKTA_ISSUER`, `OKTA_CLIENT_ID` and `OKTA_CLIENT_SECRET` with the values from `fastapi_blog/.env`. Keep the secret in `.env` only. `OKTA_CALLBACK_URL` is the address from step 1, and `OKTA_CALLBACK_PORT` its port.
+2. Copy `.env.example` to `.env`, and fill in `OKTA_ISSUER`, `OKTA_CLIENT_ID` and `OKTA_CLIENT_SECRET` with the values from `genai_blog/.env`. Keep the secret in `.env` only. `OKTA_CALLBACK_URL` is the address from step 1, and `OKTA_CALLBACK_PORT` its port.
 
 3. Run `docker compose up -d` in the gateway's folder, so that it reads the new values.
 

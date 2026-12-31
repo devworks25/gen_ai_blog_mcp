@@ -3,7 +3,7 @@
 ```mermaid
 flowchart TD
     A[Claude or another AI app] -->|MCP| G
-    subgraph G[Gateway, in the blog-mcp container]
+    subgraph G[Gateway, in the genai_blog_mcp container]
         L[Log: audit.py] --> R[Rate limit: app.py] --> V[List of servers: registry.py]
         V --> P[Posts server]
         V --> C[Comments server]
@@ -16,7 +16,7 @@ flowchart TD
         B --> O[Sign-in: okta.py]
     end
     O -->|link for the person| OK[Okta]
-    B -->|HTTP| API[Blog API, fastapi_blog]
+    B -->|HTTP| API[Blog API, genai_blog]
     API --> D[(PostgreSQL)]
 ```
 
@@ -39,7 +39,7 @@ The agents in `agents/` run in the same container, but they are a client of the 
 
 ## Docker
 
-The `blog-mcp` container runs the gateway's web address all the time. For Claude Desktop, `docker exec` starts a second gateway program in the same container, which ends when Claude closes. Both reach the blog API through `host.docker.internal`, Docker's name for the Mac. The blog's own containers don't need a change.
+The `genai_blog_mcp` container runs the gateway's web address all the time. For Claude Desktop, `docker exec` starts a second gateway program in the same container, which ends when Claude closes. Both reach the blog API through `host.docker.internal`, Docker's name for the Mac. The blog's own containers don't need a change.
 
 ## Why the sign-in works like this
 

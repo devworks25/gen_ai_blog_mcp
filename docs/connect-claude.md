@@ -9,7 +9,7 @@ Open Settings, Developer, Edit Config, and add `blog` inside `mcpServers`, next 
 ```json
 "blog": {
   "command": "/Users/dk/.local/bin/docker",
-  "args": ["exec", "-i", "blog-mcp", "python", "-m", "app.main", "--stdio"]
+  "args": ["exec", "-i", "genai_blog_mcp", "python", "-m", "app.main", "--stdio"]
 }
 ```
 
@@ -22,7 +22,7 @@ Quit Claude completely and open it again. Then ask: "Find my blog posts about Fa
 Claude Code can use the same command, which gives it all tools:
 
 ```bash
-claude mcp add blog -- docker exec -i blog-mcp python -m app.main --stdio
+claude mcp add blog -- docker exec -i genai_blog_mcp python -m app.main --stdio
 ```
 
 Other apps can connect to `http://localhost:8100/mcp`, which offers only reading and `ask_blog`. The website's chat uses `http://localhost:8100/me/mcp`, which needs a user's token in every request. Only this computer can reach it.
@@ -32,7 +32,7 @@ Other apps can connect to `http://localhost:8100/mcp`, which offers only reading
 | What you see | What to do |
 |---|---|
 | "The blog can't be reached right now" | Start the blog API and open http://localhost:8000/health |
-| Claude doesn't show the tools | Run `docker ps`. If `blog-mcp` is missing, start the gateway. Then quit and reopen Claude. |
+| Claude doesn't show the tools | Run `docker ps`. If `genai_blog_mcp` is missing, start the gateway. Then quit and reopen Claude. |
 | "The person has to sign in first" | Open the link, sign in, then ask again |
 | "Another sign-in is still open" | Finish the other sign-in, or wait 5 minutes |
 | "Okta refused the sign-in" | Check that the person is in `BlogUsers` or `BlogAdmins` |

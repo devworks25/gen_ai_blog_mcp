@@ -1,11 +1,13 @@
 # Every value comes from .env. ${NAME:?} is required: Docker Compose stops if it is missing.
+name: ${APP_NAME:?}
+
 services:
   gateway:
     build:
       context: .
       target: gateway
     # Claude Desktop finds the container by this name.
-    container_name: blog-mcp
+    container_name: ${APP_NAME:?}
     ports:
       - "${PUBLISH_HOST:?}:${MCP_PORT:?}:${MCP_PORT:?}"
       - "${PUBLISH_HOST:?}:${OKTA_CALLBACK_PORT:?}:${OKTA_CALLBACK_PORT:?}"
