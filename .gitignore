@@ -1,3 +1,6 @@
 .env
 __pycache__/
 .DS_Store
+
+# Personal settings of Claude Code. The skills in .claude/skills are shared.
+.claude/settings.local.json
