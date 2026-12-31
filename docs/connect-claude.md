@@ -25,7 +25,7 @@ Claude Code can use the same command, which gives it all tools:
 claude mcp add blog -- docker exec -i blog-mcp python -m app.main --stdio
 ```
 
-Other apps can connect to `http://localhost:8100/mcp`, which offers only the reading tools. The website's chat uses `http://localhost:8100/me/mcp`, which needs a user's token in every request. Only this computer can reach it.
+Other apps can connect to `http://localhost:8100/mcp`, which offers only reading and `ask_blog`. The website's chat uses `http://localhost:8100/me/mcp`, which needs a user's token in every request. Only this computer can reach it.
 
 ## If something doesn't work
 
@@ -37,4 +37,5 @@ Other apps can connect to `http://localhost:8100/mcp`, which offers only the rea
 | "Another sign-in is still open" | Finish the other sign-in, or wait 5 minutes |
 | "Okta refused the sign-in" | Check that the person is in `BlogUsers` or `BlogAdmins` |
 | "The blog's assistant is switched off" | Set `CHAT_ENABLED=true` in the blog's `.env`, see its chat guide |
+| "You have reached the limit for questions without signing in" | Sign in, wait an hour, or raise the `VISITOR_` limits in the blog's `.env` |
 | "Rate limit exceeded" | Wait a second, or raise `RATE_LIMIT_BURST` in `.env` |

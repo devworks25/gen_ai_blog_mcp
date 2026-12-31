@@ -45,7 +45,13 @@ The `blog-mcp` container runs the gateway's web address all the time. For Claude
 
 Claude Desktop talks to its gateway program directly (stdio). The [MCP rules](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) say that such a gateway shouldn't use MCP's own web sign-in. So the gateway signs the person in itself, with Okta's normal browser sign-in (authorization code with PKCE). A container can't open the browser, so the person gets a link.
 
-This is safe because each gateway program serves one person and keeps their token to itself. The web address is different: every program on the computer can reach it, and would write in that person's name. There, `/mcp` offers only the public servers.
+This is safe because each gateway program serves one person and keeps their token to itself. The web address is different: every program on the computer can reach it, and would write in that person's name. There, `/mcp` offers only the public servers: posts, comments and the assistant.
+
+## Questions without a sign-in
+
+Everything that comes from the policies and the published posts can be asked without a sign-in, at every address. `ask_blog` sends the person's token along if there is one, and never asks for a sign-in.
+
+Each question costs OpenAI credit, so the blog API limits the questions of visitors. It needs the visitor's address for that. The website's web server, the agents and the gateway pass it on in the `X-Forwarded-For` header, and each one believes only the addresses in `FORWARDED_ALLOW_IPS`. Before going online, set this to exactly your own servers.
 
 ## The web address for the website's chat
 

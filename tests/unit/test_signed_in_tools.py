@@ -9,7 +9,7 @@ from fastmcp.exceptions import ToolError
 
 from app.auth.okta import okta_session
 
-from .conftest import COMMENT, POST
+from .conftest import ANSWER, COMMENT, POST
 
 pytestmark = pytest.mark.usefixtures("signed_in")
 
@@ -78,28 +78,18 @@ async def test_add_comment_says_that_it_waits(client: Client, fake_blog) -> None
 
 
 async def test_ask_blog_returns_answer_and_sources(client: Client, fake_blog) -> None:
-    """The assistant's answer names its documents and posts."""
-    answer = {
-        "session_id": "abc",
-        "question": "Who approves posts?",
-        "answer": "A moderator.",
-        "sources": [
-            {"filename": "faq.pdf", "page": 1, "title": None, "url": None},
-            {
-                "filename": None,
-                "page": None,
-                "title": "First post",
-                "url": "https://blog.example/posts/first-post",
-            },
-        ],
-    }
-    fake_blog.answers["/api/v1/chat"] = httpx.Response(200, json=answer)
-    result = await client.call_tool("ask_blog", {"question": "Who approves posts?"})
-    assert result.structured_content == answer
+    """The assistant's answer names its documents and posts, and can be continued."""
+    values = {"question": "How long do refunds take?", "session_id": "abc"}
+    result = await client.call_tool("ask_blog", values)
+    assert result.structured_content == ANSWER
+    request = fake_blog.requests[0]
+    assert json.loads(request.content) == values
+    assert request.headers["Authorization"] == "Bearer test-token"
 
 
-async def test_switched_off_assistant_is_explained(client: Client) -> None:
+async def test_switched_off_assistant_is_explained(client: Client, fake_blog) -> None:
     """The API has no chat address while CHAT_ENABLED is false."""
+    del fake_blog.answers["/api/v1/chat"]
     with pytest.raises(ToolError, match="assistant is switched off"):
         await client.call_tool("ask_blog", {"question": "Hello?"})
 

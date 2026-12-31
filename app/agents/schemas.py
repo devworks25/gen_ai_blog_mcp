@@ -47,3 +47,6 @@ class ChatAnswer(BaseModel):
     reply: str = Field(default="", description="Markdown. Can be empty.")
     proposal: Proposal | None = None
     outcome: Outcome | None = None
+    needs_sign_in: bool = Field(
+        default=False, description="The visitor wants something that needs a sign-in."
+    )

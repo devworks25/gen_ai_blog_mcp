@@ -1,4 +1,4 @@
-"""The MCP server for asking the blog's own assistant as the signed-in person."""
+"""The MCP server for asking the blog's own assistant. It needs no sign-in."""
 
 from typing import Annotated
 

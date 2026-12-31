@@ -1,18 +1,23 @@
 """What the chat agents can do on the blog. They use this gateway like any AI app.
 
-Every use needs the person's own token, so the blog API decides what they may do.
+A signed-in person's own token goes along, so the blog API decides what they may do.
+Visitors without a token get only the public tools, which read and answer questions.
 """
 
 import json
+from dataclasses import dataclass
 from typing import Any
 
 from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport
 from langchain_core.messages import InvalidToolCall, ToolCall
 
 from app.agents.schemas import Proposal
 from app.core.config import get_settings
 
 MAX_TOOL_TEXT_LENGTH = 12_000
+# A little longer than the gateway itself waits for the blog's assistant.
+GATEWAY_TIMEOUT_SECONDS = 70
 # The tools that need an approval, and what the person reads after each one.
 SUCCESS_MESSAGES = {
     "create_post": "Your post is saved. Readers see it once a moderator approves it.",
@@ -26,17 +31,40 @@ APPROVAL_NOTE = (
 )
 
 
-def open_gateway(access_token: str) -> Client:
+@dataclass(frozen=True)
+class Caller:
+    """The person who writes in the chat."""
+
+    account_id: int | None = None
+    # The person's own token. The gateway and the API both check it.
+    access_token: str | None = None
+    # The network address of a visitor, whose questions the API limits.
+    address: str = ""
+
+    @property
+    def is_signed_in(self) -> bool:
+        """Tell whether the person may do more than read and ask."""
+        return self.access_token is not None
+
+
+def open_gateway(caller: Caller) -> Client:
     """Prepare a connection to the gateway's own web address for one person.
 
     Args:
-        access_token: The person's own token. The gateway and the API both check it.
+        caller: The person.
 
     Returns:
         The MCP client. It connects when it is used with "async with".
     """
-    address = f"{get_settings().gateway_url.rstrip('/')}/me/mcp"
-    return Client(address, auth=access_token, timeout=30)
+    address = get_settings().gateway_url.rstrip("/")
+    if caller.is_signed_in:
+        transport = StreamableHttpTransport(
+            f"{address}/me/mcp", auth=caller.access_token
+        )
+    else:
+        headers = {"X-Forwarded-For": caller.address}
+        transport = StreamableHttpTransport(f"{address}/mcp", headers=headers)
+    return Client(transport, timeout=GATEWAY_TIMEOUT_SECONDS)
 
 
 async def list_tools(gateway: Client) -> dict[str, dict[str, Any]]:
@@ -83,6 +111,49 @@ async def run_tool(gateway: Client, tool_call: ToolCall | InvalidToolCall) -> st
     return json.dumps(result.structured_content, ensure_ascii=False)[
         :MAX_TOOL_TEXT_LENGTH
     ]
+
+
+async def ask_assistant(gateway: Client, tool_call: ToolCall | InvalidToolCall) -> str:
+    """Ask the blog's own assistant, and write its answer for the person.
+
+    Args:
+        gateway: The connected MCP client.
+        tool_call: The AI's call of ask_blog.
+
+    Returns:
+        The answer in Markdown, followed by the documents and posts found for it.
+
+    Raises:
+        ToolError: If the gateway or the API refuses. The message is safe to show.
+        ValueError: If the AI sent broken values.
+    """
+    result = await gateway.call_tool("ask_blog", read_arguments(tool_call))
+    answer = result.structured_content
+    sources = describe_sources(answer["sources"])
+    return f"{answer['answer']}\n\n{sources}" if sources else answer["answer"]
+
+
+def describe_sources(sources: list[dict[str, Any]]) -> str:
+    """List where the assistant looked, in one line of Markdown.
+
+    Args:
+        sources: The sources of an answer. A post has a link, a document has pages.
+
+    Returns:
+        The line. Empty if nothing was found.
+    """
+    names = []
+    for source in sources:
+        if source["url"]:
+            # A title is written by a user, so it must not end the link early.
+            title = source["title"].replace("[", "(").replace("]", ")")
+            name = f"[{title}]({source['url']})"
+        else:
+            name = source["filename"]
+        # Several pages of one document are one source for the person.
+        if name not in names:
+            names.append(name)
+    return f"**Found in:** {', '.join(names)}" if names else ""
 
 
 def read_arguments(tool_call: ToolCall | InvalidToolCall) -> dict[str, Any]:

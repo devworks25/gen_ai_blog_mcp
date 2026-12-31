@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx
-from fastmcp.server.dependencies import get_access_token
+from fastmcp.server.dependencies import get_access_token, get_http_request
 
 from app.auth.okta import okta_session
 from app.core.config import get_settings
@@ -48,6 +48,11 @@ async def send_request(method: str, path: str, **options: Any) -> Any:
         # 204 means "done, nothing to return", for example after deleting a post.
         has_answer = response.status_code != httpx.codes.NO_CONTENT
         answer = response.json() if has_answer else None
+    except httpx.TimeoutException as error:
+        logger.error("The blog API took too long")
+        raise GatewayError(
+            "The blog took too long to answer. Try again in a moment."
+        ) from error
     except (httpx.HTTPError, ValueError) as error:
         # Only the kind of error is logged. Its text can hold search words.
         logger.error("The blog API failed: %s", type(error).__name__)
@@ -246,7 +251,7 @@ async def send_comment(slug: str, body: str) -> dict[str, Any]:
 
 
 async def send_question(question: str, session_id: str | None) -> dict[str, Any]:
-    """Ask the blog's own assistant.
+    """Ask the blog's own assistant, with or without a sign-in.
 
     Args:
         question: The question.
@@ -256,6 +261,30 @@ async def send_question(question: str, session_id: str | None) -> dict[str, Any]
         The answer, its sources and the session ID.
     """
     body = {"question": question, "session_id": session_id}
-    return await send_signed_in(
-        "POST", "chat", json=body, timeout=QUESTION_TIMEOUT_SECONDS
+    return await send_request(
+        "POST",
+        "chat",
+        json=body,
+        headers=identify_caller(),
+        timeout=QUESTION_TIMEOUT_SECONDS,
     )
+
+
+def identify_caller() -> dict[str, str]:
+    """Tell the API who asks, without asking anyone to sign in.
+
+    Returns:
+        The token of a signed-in person. Otherwise the visitor's address, if it is
+        known, because the API limits the questions of each visitor.
+    """
+    request_token = get_access_token()
+    if request_token is not None:
+        return {"Authorization": f"Bearer {request_token.token}"}
+    try:
+        request = get_http_request()
+    except RuntimeError:
+        # Claude Desktop starts its own gateway program and sends no web requests.
+        if okta_session.is_signed_in():
+            return {"Authorization": f"Bearer {okta_session.access_token}"}
+        return {}
+    return {"X-Forwarded-For": request.client.host} if request.client else {}

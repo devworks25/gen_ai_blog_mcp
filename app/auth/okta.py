@@ -50,7 +50,7 @@ class OktaSession:
         Raises:
             GatewayError: If nobody is signed in. The message has the sign-in link.
         """
-        if time.time() < self.expires_at - EXPIRY_MARGIN_SECONDS:
+        if self.is_signed_in():
             return self.access_token
         if self.callback_server is None:
             await self.start_sign_in()
@@ -59,6 +59,10 @@ class OktaSession:
             f"again when they have signed in: {self.sign_in_url}",
             log_level=logging.WARNING,
         )
+
+    def is_signed_in(self) -> bool:
+        """Tell whether there is a token that is still valid for a while."""
+        return time.time() < self.expires_at - EXPIRY_MARGIN_SECONDS
 
     async def start_sign_in(self) -> None:
         """Create a sign-in link and wait in the background for Okta's answer.

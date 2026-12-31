@@ -31,9 +31,15 @@ from app.agents.prompts import (
     SHARED_RULES,
     SPECIALISTS,
     SUPERVISOR_PROMPT,
+    VISITOR_RULE,
 )
 from app.agents.schemas import Proposal
-from app.agents.tools import SUCCESS_MESSAGES, create_proposal, run_tool
+from app.agents.tools import (
+    SUCCESS_MESSAGES,
+    ask_assistant,
+    create_proposal,
+    run_tool,
+)
 from app.core.config import get_settings
 from app.core.errors import GatewayError
 
@@ -44,6 +50,12 @@ MAX_ANSWER_TOKENS = 4000
 # The supervisor and the reviewer see only the start of each recent message.
 OVERVIEW_MESSAGES = 10
 OVERVIEW_TEXT_LENGTH = 500
+
+SIGN_IN_REPLY = (
+    "You can ask me anything about the blog without signing in. To write a post, "
+    "comment, or delete your own post, please sign in first."
+)
+SHOWN_ANSWER_NOTE = "The person sees the answer in the next message."
 
 
 class Assignment(BaseModel):
@@ -74,6 +86,9 @@ class TeamState(TypedDict):
     messages: Annotated[list[AnyMessage], operator.add]
     agent: str
     language: str
+    # Whether one answer of the blog's assistant is all that the person asked for.
+    has_one_part: bool
+    needs_sign_in: bool
     ai_calls: Annotated[int, operator.add]
     is_reviewed: bool
     proposal: Proposal | None
@@ -85,6 +100,7 @@ class TeamContext:
 
     gateway: Client
     tools: dict[str, dict[str, Any]]
+    is_signed_in: bool
 
 
 def open_model() -> ChatOpenAI:
@@ -229,14 +245,17 @@ def describe_conversation(messages: list[AnyMessage]) -> str:
     return "\n\n".join(paragraphs)
 
 
-async def supervise_team(state: TeamState) -> dict[str, Any]:
+async def supervise_team(
+    state: TeamState, runtime: Runtime[TeamContext]
+) -> dict[str, Any]:
     """Choose the specialist for the next step.
 
     Args:
         state: The team's work so far.
+        runtime: Knows whether the person is signed in.
 
     Returns:
-        The chosen agent.
+        The chosen agent. For a visitor who wants a change, a request to sign in.
     """
     messages = state["messages"]
     assignment = await ask_for_choice(
@@ -249,7 +268,15 @@ async def supervise_team(state: TeamState) -> dict[str, Any]:
         agent = "reader"
     if not is_new_message and not assignment.missing_parts:
         agent = "nobody"
-    return {"agent": agent, "language": assignment.language, "ai_calls": 1}
+    choice = {
+        "agent": agent,
+        "language": assignment.language,
+        "has_one_part": len(assignment.missing_parts) <= 1,
+        "ai_calls": 1,
+    }
+    if agent in ("writer", "manager") and not runtime.context.is_signed_in:
+        choice |= {"needs_sign_in": True, "messages": [AIMessage(SIGN_IN_REPLY)]}
+    return choice
 
 
 async def work_as_specialist(
@@ -271,24 +298,30 @@ async def work_as_specialist(
     ]
     # Without this, the titles of posts can lead the AI into another language.
     language_rule = f"- Talk to the person in this language: {state['language']}"
-    prompt = SystemMessage(f"{specialist.task}\n{SHARED_RULES}{language_rule}")
+    visitor_rule = "" if runtime.context.is_signed_in else VISITOR_RULE
+    prompt = SystemMessage(
+        f"{specialist.task}\n{SHARED_RULES}{language_rule}{visitor_rule}"
+    )
     message = await ask_specialist(
         [prompt, *shorten_conversation(state["messages"])], tools
     )
     return {"messages": [message], "ai_calls": 1}
 
 
-def check_permission(agent: str, tool_name: str) -> None:
+def check_permission(
+    agent: str, tool_name: str, offered_tools: dict[str, dict[str, Any]]
+) -> None:
     """Make sure that a specialist uses only its own tools.
 
     Args:
         agent: The specialist.
         tool_name: The tool that it asked for.
+        offered_tools: What the gateway offers this person. Visitors get less.
 
     Raises:
-        ToolError: If the specialist doesn't have this tool.
+        ToolError: If the specialist or the person doesn't have this tool.
     """
-    if tool_name not in SPECIALISTS[agent].tool_names:
+    if tool_name not in SPECIALISTS[agent].tool_names or tool_name not in offered_tools:
         raise ToolError("There is no such tool.")
 
 
@@ -305,15 +338,38 @@ async def use_tool(state: TeamState, runtime: Runtime[TeamContext]) -> dict[str,
     tool_call = find_open_call(state["messages"])
     gateway = runtime.context.gateway
     try:
-        check_permission(state["agent"], tool_call["name"])
+        check_permission(state["agent"], tool_call["name"], runtime.context.tools)
         if tool_call["name"] in SUCCESS_MESSAGES:
             return {"proposal": await create_proposal(gateway, tool_call)}
+        if tool_call["name"] == "ask_blog":
+            answer = await ask_assistant(gateway, tool_call)
+            return pass_on_answer(answer, tool_call["id"], state["has_one_part"])
         result_text = await run_tool(gateway, tool_call)
     except ToolError as error:
         result_text = str(error)
     except (ValueError, ValidationError):
         result_text = "These values are not valid."
     return {"messages": [ToolMessage(result_text, tool_call_id=tool_call["id"])]}
+
+
+def pass_on_answer(answer: str, call_id: str, is_complete: bool) -> dict[str, Any]:
+    """Show the answer of the blog's assistant, or let the reader finish the rest.
+
+    Another AI wrote this answer already. Showing it directly saves the time and the
+    cost of letting the reader write it again.
+
+    Args:
+        answer: The answer with its sources.
+        call_id: The reader's call.
+        is_complete: Whether the person asked for nothing else.
+
+    Returns:
+        The new messages. An answer at the end goes to the person.
+    """
+    if not is_complete:
+        return {"ai_calls": 1, "messages": [ToolMessage(answer, tool_call_id=call_id)]}
+    note = ToolMessage(SHOWN_ANSWER_NOTE, tool_call_id=call_id)
+    return {"ai_calls": 1, "messages": [note, AIMessage(answer)]}
 
 
 async def review_post(state: TeamState) -> dict[str, Any]:
@@ -354,7 +410,8 @@ def choose_specialist(state: TeamState) -> str:
     Returns:
         The next step.
     """
-    return END if state["agent"] == "nobody" else state["agent"]
+    is_finished = state["agent"] == "nobody" or state["needs_sign_in"]
+    return END if is_finished else state["agent"]
 
 
 def continue_after_specialist(state: TeamState) -> str:
@@ -370,7 +427,9 @@ def continue_after_specialist(state: TeamState) -> str:
 
 
 def continue_after_tool(state: TeamState) -> str:
-    """Go back to the specialist, or show a proposal. New posts are reviewed once.
+    """Go back to the specialist, or show an answer or a proposal.
+
+    New posts are reviewed once.
 
     Args:
         state: The team's work so far.
@@ -380,6 +439,8 @@ def continue_after_tool(state: TeamState) -> str:
     """
     remaining_calls = MAX_AI_CALLS - state["ai_calls"]
     proposal = state["proposal"]
+    if isinstance(state["messages"][-1], AIMessage) and proposal is None:
+        return END
     if proposal is None:
         return state["agent"] if remaining_calls > 0 else END
     # A review can lead to one more call of the writer.
@@ -442,6 +503,8 @@ async def run_team(messages: list[AnyMessage], context: TeamContext) -> TeamStat
         messages=messages,
         agent="",
         language="",
+        has_one_part=False,
+        needs_sign_in=False,
         ai_calls=0,
         is_reviewed=False,
         proposal=None,

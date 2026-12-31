@@ -6,5 +6,5 @@ from app.servers.posts.server import server as posts_server
 from app.servers.writing.server import server as writing_server
 
 # Tool names must be unique across all servers.
-PUBLIC_SERVERS = [posts_server, comments_server]
-SIGNED_IN_SERVERS = [writing_server, assistant_server]
+PUBLIC_SERVERS = [posts_server, comments_server, assistant_server]
+SIGNED_IN_SERVERS = [writing_server]

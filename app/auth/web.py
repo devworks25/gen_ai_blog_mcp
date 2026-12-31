@@ -36,19 +36,21 @@ def create_token_check() -> JWTVerifier:
     )
 
 
-async def find_person(request: Request) -> Person:
+async def find_person(request: Request) -> Person | None:
     """Find out who uses the chat. The blog API checks the token.
 
     Args:
         request: The request from the website.
 
     Returns:
-        The blog user.
+        The blog user, or None for a visitor who isn't signed in.
 
     Raises:
-        HTTPException: If nobody is signed in, or the blog can't be reached.
+        HTTPException: If the token isn't valid, or the blog can't be reached.
     """
-    scheme, _, access_token = request.headers.get("Authorization", "").partition(" ")
+    if "Authorization" not in request.headers:
+        return None
+    scheme, _, access_token = request.headers["Authorization"].partition(" ")
     if scheme.lower() != "bearer" or not access_token:
         raise HTTPException(401, "Sign in first.")
     try:

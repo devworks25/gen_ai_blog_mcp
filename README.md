@@ -8,13 +8,13 @@ An MCP gateway for the blog. It lets AI assistants such as Claude read the blog,
 | `search_posts` | Finds published posts that contain a word or phrase | No |
 | `get_post` | Reads one full post | No |
 | `list_comments` | Reads the approved comments on a post | No |
+| `ask_blog` | Answers questions from the policies and published posts, if `CHAT_ENABLED` is on in the blog | No |
 | `list_my_posts` | Lists your own posts, drafts included | Yes |
 | `get_my_post` | Reads one of your own posts, drafts included | Yes |
 | `create_post` | Writes a new post, which waits for approval | Yes |
 | `update_post` | Changes your own post, which then waits for approval again | Yes |
 | `delete_post` | Deletes your own post and its comments for good | Yes |
 | `add_comment` | Comments on a post | Yes |
-| `ask_blog` | Asks the blog's own assistant, if `CHAT_ENABLED` is on in the blog | Yes |
 
 | Resource | What it is |
 |---|---|
@@ -26,8 +26,8 @@ There are three ways to reach the gateway:
 | Way | For | Tools |
 |---|---|---|
 | Claude Desktop starts the gateway program itself | The person at this computer | All, after a sign-in by link |
-| `http://localhost:8100/mcp` | Every program on this computer | Only reading |
-| `http://localhost:8100/me/mcp` | The chat agents | All, with the token of the website's user in every request |
+| `http://localhost:8100/mcp` | Every program on this computer, and website visitors who aren't signed in | Only reading and asking |
+| `http://localhost:8100/me/mcp` | The chat agents, for signed-in people | All, with the token of the website's user in every request |
 
 ## The chat agents
 

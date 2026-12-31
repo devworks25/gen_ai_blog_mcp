@@ -11,7 +11,9 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from app.agents.chat import Chat, ProposalClosedError
+from app.agents.limits import MessageTooLongError, VisitorLimitError, visitor_limits
 from app.agents.schemas import ChatAnswer, DecisionInput, MessageInput
+from app.agents.tools import Caller
 from app.auth.web import find_person
 from app.core.errors import GatewayError
 
@@ -79,18 +81,30 @@ async def wait_for_answer(answer: Awaitable[ChatAnswer]) -> JSONResponse:
 
 
 async def send_message(request: Request) -> JSONResponse:
-    """Answer a message of the signed-in person, or propose a change.
+    """Answer a message, or propose a change to a signed-in person.
 
     Args:
         request: The request, with a MessageInput.
 
     Returns:
         A ChatAnswer, whose session_id continues the conversation.
+
+    Raises:
+        HTTPException: If a visitor writes too much.
     """
     person = await find_person(request)
     message = await read_input(request, MessageInput)
-    session_id = message.session_id or str(uuid4())
-    chat = Chat(person.account_id, person.access_token, session_id)
+    if person is None:
+        caller = Caller(address=request.client.host if request.client else "unknown")
+        try:
+            visitor_limits.count_message(caller.address, message.text)
+        except MessageTooLongError as error:
+            raise HTTPException(422, str(error)) from error
+        except VisitorLimitError as error:
+            raise HTTPException(429, str(error)) from error
+    else:
+        caller = Caller(person.account_id, person.access_token)
+    chat = Chat(caller, message.session_id or str(uuid4()))
     return await wait_for_answer(chat.answer_message(message.text))
 
 
@@ -102,10 +116,16 @@ async def send_decision(request: Request) -> JSONResponse:
 
     Returns:
         A ChatAnswer with the outcome.
+
+    Raises:
+        HTTPException: If nobody is signed in.
     """
     person = await find_person(request)
+    if person is None:
+        raise HTTPException(401, "Sign in first.")
     decision = await read_input(request, DecisionInput)
-    chat = Chat(person.account_id, person.access_token, decision.session_id)
+    caller = Caller(person.account_id, person.access_token)
+    chat = Chat(caller, decision.session_id)
     return await wait_for_answer(
         chat.decide(decision.proposal_id, decision.is_approved)
     )

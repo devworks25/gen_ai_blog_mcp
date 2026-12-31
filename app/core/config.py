@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     # The AI model of the website's chat agents. See docs/chat-agents.md.
     openai_api_key: SecretStr = SecretStr("")
     openai_chat_model: str
+    # What people without a sign-in may write in the website's chat: each one per hour,
+    # and all together per day.
+    visitor_questions_per_hour: int = Field(ge=0)
+    visitor_questions_per_day: int = Field(ge=0)
+    visitor_question_length: int = Field(ge=1, le=4000)
 
 
 # lru_cache remembers the result, so the settings are read only once.

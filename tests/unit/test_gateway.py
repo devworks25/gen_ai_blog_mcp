@@ -10,10 +10,9 @@ from mcp import MCPError
 from app.core.config import get_settings
 from app.gateway.app import create_gateway
 
-READING_TOOLS = ["get_post", "list_comments", "list_posts", "search_posts"]
+READING_TOOLS = ["ask_blog", "get_post", "list_comments", "list_posts", "search_posts"]
 SIGNED_IN_TOOLS = [
     "add_comment",
-    "ask_blog",
     "create_post",
     "delete_post",
     "get_my_post",

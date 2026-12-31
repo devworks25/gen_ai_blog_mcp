@@ -11,7 +11,7 @@ import pytest
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, SecretStr
 
-from app.agents import chat, team, tools
+from app.agents import chat, limits, routes, team, tools
 from app.core.config import get_settings
 
 from .conftest import COMMENT, POST, FakeBlogApi, create_token, run
@@ -34,6 +34,7 @@ class FakeModel:
         self.conversations: list[list[AnyMessage]] = []
         self.tool_names: set[str] = set()
         self.agent = "manager"
+        self.missing_parts = ["A step"]
         self.reviews: list[team.Review] = []
         self.overviews: list[str] = []
         self.is_broken = False
@@ -95,7 +96,9 @@ class FakeModel:
         self.overviews.append(text)
         if choice_type is team.Assignment:
             return team.Assignment(
-                missing_parts=["A step"], agent=self.agent, language="English"
+                missing_parts=self.missing_parts,
+                agent=self.agent,
+                language="English",
             )
         if self.reviews:
             return self.reviews.pop(0)
@@ -208,8 +211,15 @@ async def website(
     Yields:
         The website.
     """
-    monkeypatch.setattr(tools, "open_gateway", lambda token: connect("/me/mcp", token))
+
+    def open_test_gateway(caller: tools.Caller) -> Any:
+        """Connect to the same address as the real one."""
+        path = "/me/mcp" if caller.is_signed_in else "/mcp"
+        return connect(path, caller.access_token)
+
+    monkeypatch.setattr(tools, "open_gateway", open_test_gateway)
     monkeypatch.setattr(chat, "conversations", {})
+    monkeypatch.setattr(routes, "visitor_limits", limits.VisitorLimits())
     transport = httpx2.ASGITransport(web_app)
     is_started, is_finished = asyncio.Event(), asyncio.Event()
 
@@ -244,12 +254,15 @@ def list_changes(blog: FakeBlogApi) -> list[tuple[str, str]]:
 
 
 async def test_needs_a_blog_user(website, blog, model) -> None:
-    """Visitors, and tokens that the blog refuses, never reach the AI."""
+    """Broken tokens never reach the AI, and visitors can't approve anything."""
     blog.answers["/api/v1/me"] = httpx.Response(
         401, json={"error": {"message": "Sign in as a blog user."}}
     )
     decision = {"session_id": "a", "proposal_id": "b", "is_approved": True}
-    for headers in ({}, {"Authorization": "Basic x"}, website.headers):
+    website_headers = website.headers
+    website.headers = {}
+    assert (await website.post("decision", decision)).status_code == 401
+    for headers in ({"Authorization": "Basic x"}, website_headers):
         website.headers = headers
         for path, body in (("messages", {"text": "Hi"}), ("decision", decision)):
             response = await website.post(path, body)
@@ -449,7 +462,7 @@ async def test_outages_are_reported(website, blog, model, monkeypatch) -> None:
     model.plan_call("delete_post", {"post_id": 1})
     answer = await website.say("Delete")
 
-    def fail(token: str) -> None:
+    def fail(caller: tools.Caller) -> None:
         """Break the connection to the gateway."""
         raise ConnectionError
 
@@ -482,3 +495,98 @@ def test_long_conversations_are_shortened() -> None:
     shortened = team.shorten_conversation(turn * 20)
     assert len(shortened) <= team.MAX_MESSAGES
     assert isinstance(shortened[0], HumanMessage)
+
+
+@pytest.mark.parametrize("is_signed_in", [True, False], ids=["person", "visitor"])
+async def test_question_is_answered_by_the_blog(
+    website, blog, model, is_signed_in
+) -> None:
+    """The assistant's answer goes to the person as it is, with links to its sources."""
+    if not is_signed_in:
+        website.headers = {}
+    model.agent = "reader"
+    model.plan_call("ask_blog", {"question": "How long do refunds take?"})
+    answer = await website.say("Refunds?")
+    assert answer["reply"] == (
+        "Refunds take 5 days.\n\n**Found in:** faq.pdf, "
+        "[(Test) First post](https://blog.example/posts/first-post)"
+    )
+    assert answer["needs_sign_in"] is False
+    # The reader doesn't write the answer again.
+    assert len(model.conversations) == 1
+    await website.say("Thanks", answer["session_id"])
+    assert "Refunds take 5 days." in model.conversations[-1][-2].text
+
+
+async def test_reader_finishes_other_parts(website, blog, model) -> None:
+    """If the person asked for more, the reader gets the answer and goes on."""
+    model.agent = "reader"
+    model.missing_parts = ["Refunds", "Latest posts"]
+    model.plan_call("ask_blog", {"question": "How long do refunds take?"})
+    model.plan_call("list_posts", {})
+    assert (await website.say("Refunds, and new posts?"))["reply"] == "Done"
+    assert "Refunds take 5 days." in model.conversations[1][-1].text
+
+
+@pytest.mark.parametrize("agent", ["writer", "manager"])
+async def test_visitors_sign_in_for_changes(website, blog, model, agent) -> None:
+    """A visitor who wants a change is asked to sign in, and nothing else happens."""
+    website.headers = {}
+    model.agent = agent
+    answer = await website.say("Write a post")
+    assert (answer["reply"], answer["needs_sign_in"]) == (team.SIGN_IN_REPLY, True)
+    assert answer["proposal"] is None
+    assert (model.conversations, blog.requests) == ([], [])
+
+
+async def test_visitors_have_only_public_tools(website, blog, model) -> None:
+    """Even a confused model can't reach the tools of signed-in people."""
+    website.headers = {}
+    model.agent = "reader"
+    for name, arguments in (("list_my_posts", {}), ("create_post", NEW_POST)):
+        model.plan_call(name, arguments)
+        assert (await website.say("Go"))["proposal"] is None
+        assert model.conversations[-1][-1].text == "There is no such tool."
+    assert model.tool_names == {
+        "ask_blog",
+        "get_post",
+        "list_comments",
+        "list_posts",
+        "search_posts",
+    }
+    assert blog.requests == []
+
+
+async def test_visitor_chats_are_private(website, blog, model) -> None:
+    """A visitor continues only a chat whose random ID they were given."""
+    person = website.headers
+    website.headers = {}
+    model.agent = "reader"
+    first = await website.say("Hello", "easy")
+    assert first["session_id"] != "easy"
+    await website.say("Other", "easy")
+    assert [message.text for message in model.conversations[-1]] == ["Other"]
+    await website.say("Again", first["session_id"])
+    assert len(model.conversations[-1]) == 3
+    website.headers = person
+    await website.say("Mine", first["session_id"])
+    assert [message.text for message in model.conversations[-1]] == ["Mine"]
+
+
+async def test_visitor_limit_comes_before_the_ai(
+    website, blog, model, monkeypatch
+) -> None:
+    """Above the limit, a visitor costs nothing. Signed-in people aren't limited."""
+    monkeypatch.setattr(get_settings(), "visitor_questions_per_hour", 1)
+    person = website.headers
+    website.headers = {}
+    model.agent = "reader"
+    too_long = "x" * (get_settings().visitor_question_length + 1)
+    assert (await website.post("messages", {"text": too_long})).status_code == 422
+    await website.say("One")
+    response = await website.post("messages", {"text": "Two"})
+    assert response.status_code == 429
+    assert "Sign in" in response.json()["error"]["message"]
+    assert len(model.overviews) == 1
+    website.headers = person
+    await website.say("Three")

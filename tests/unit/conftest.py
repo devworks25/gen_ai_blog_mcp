@@ -39,6 +39,21 @@ COMMENT = {
     "account": {"id": 1, "display_name": "Sam", "role": "user"},
     "is_hidden": False,
 }
+ANSWER = {
+    "session_id": "abc",
+    "question": "How long do refunds take?",
+    "answer": "Refunds take 5 days.",
+    "sources": [
+        {"filename": "faq.pdf", "page": 1, "title": None, "url": None},
+        {"filename": "faq.pdf", "page": 2, "title": None, "url": None},
+        {
+            "filename": None,
+            "page": None,
+            "title": "[Test] First post",
+            "url": "https://blog.example/posts/first-post",
+        },
+    ],
+}
 NOT_FOUND = {"error": {"message": "This post doesn't exist or isn't published."}}
 
 
@@ -55,6 +70,7 @@ class FakeBlogApi:
             "/api/v1/posts/first-post/comments": httpx.Response(200, json=[COMMENT]),
             "/api/v1/me/posts": httpx.Response(200, json=post_list),
             "/api/v1/me/posts/1": httpx.Response(200, json=POST),
+            "/api/v1/chat": httpx.Response(200, json=ANSWER),
         }
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:

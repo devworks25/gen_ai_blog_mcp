@@ -1,4 +1,4 @@
-"""Holds the conversations between signed-in people and the agents.
+"""Holds the conversations between people and the agents.
 
 The agents only suggest changes. A change is made here, after the person approves it in
 the chat. So a text in a post or comment can never make the agents change anything.
@@ -6,6 +6,7 @@ the chat. So a text in a post or comment can never make the agents change anythi
 
 import logging
 import time
+from uuid import uuid4
 
 from fastmcp.exceptions import ToolError
 from langchain_core.messages import (
@@ -19,6 +20,7 @@ from langchain_core.messages import (
 
 from app.agents import team, tools
 from app.agents.schemas import ChatAnswer, Outcome
+from app.agents.tools import Caller
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +32,9 @@ UNKNOWN_RESULT_MESSAGE = (
     "The blog didn't answer. Check whether the change was made before you try again."
 )
 
-# Each conversation with its last use. It is kept only in this program's memory.
-conversations: dict[tuple[int, str], tuple[float, list[AnyMessage]]] = {}
+# Each conversation with its last use. It is kept only in this program's memory. The key
+# is the account, or None for a visitor, and the session ID.
+conversations: dict[tuple[int | None, str], tuple[float, list[AnyMessage]]] = {}
 
 
 class ProposalClosedError(Exception):
@@ -67,16 +70,18 @@ def read_reply(state: team.TeamState) -> str:
 class Chat:
     """One person's conversation with the agents."""
 
-    def __init__(self, account_id: int, access_token: str, session_id: str) -> None:
+    def __init__(self, caller: Caller, session_id: str) -> None:
         """Remember who is talking to the agents.
 
         Args:
-            account_id: The person's account in the blog. It keeps chats private.
-            access_token: The person's token, which every use of the blog needs.
-            session_id: The conversation.
+            caller: The person. The account keeps the chats of signed-in people private.
+            session_id: The conversation. A visitor can only continue one that exists,
+                because nothing but its random ID keeps it private.
         """
-        self.key = (account_id, session_id)
-        self.access_token = access_token
+        self.caller = caller
+        if not caller.is_signed_in and (None, session_id) not in conversations:
+            session_id = str(uuid4())
+        self.key = (caller.account_id, session_id)
         self.session_id = session_id
 
     async def answer_message(self, text: str) -> ChatAnswer:
@@ -149,7 +154,7 @@ class Chat:
             What happened. The person and the agents read the same text.
         """
         try:
-            async with tools.open_gateway(self.access_token) as gateway:
+            async with tools.open_gateway(self.caller) as gateway:
                 await tools.run_tool(gateway, tool_call)
         except ToolError as error:
             return Outcome(is_successful=False, message=str(error))
@@ -168,14 +173,17 @@ class Chat:
         Returns:
             The answer, with a proposal if the agents want to change something.
         """
-        async with tools.open_gateway(self.access_token) as gateway:
-            context = team.TeamContext(gateway, await tools.list_tools(gateway))
+        async with tools.open_gateway(self.caller) as gateway:
+            context = team.TeamContext(
+                gateway, await tools.list_tools(gateway), self.caller.is_signed_in
+            )
             state = await team.run_team(messages, context)
         self.save_messages(team.shorten_conversation(state["messages"]))
         return ChatAnswer(
             session_id=self.session_id,
             reply=read_reply(state),
             proposal=state["proposal"],
+            needs_sign_in=state["needs_sign_in"],
         )
 
     def take_messages(self) -> list[AnyMessage]:
