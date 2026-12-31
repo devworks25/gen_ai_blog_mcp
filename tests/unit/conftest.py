@@ -42,7 +42,8 @@ COMMENT = {
 ANSWER = {
     "session_id": "abc",
     "question": "How long do refunds take?",
-    "answer": "Refunds take 5 days.",
+    "answer": "Refunds take 5 days. "
+    "See [First post](https://blog.example/posts/first-post).",
     "related_posts": [
         {
             "title": "[Test] First post",

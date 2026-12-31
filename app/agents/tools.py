@@ -139,36 +139,21 @@ def write_link(title: str, address: str) -> str:
 
 
 async def ask_assistant(gateway: Client, tool_call: ToolCall | InvalidToolCall) -> str:
-    """Ask the blog's own assistant, and write its answer for the person.
+    """Ask the blog's own assistant.
 
     Args:
         gateway: The connected MCP client.
         tool_call: The AI's call of ask_blog.
 
     Returns:
-        The answer in Markdown, followed by links to the posts that it uses.
+        The answer in Markdown. Its text already links to the posts that it uses.
 
     Raises:
         ToolError: If the gateway or the API refuses. The message is safe to show.
         ValueError: If the AI sent broken values.
     """
     result = await gateway.call_tool("ask_blog", read_arguments(tool_call))
-    answer = result.structured_content
-    posts = describe_posts(answer["related_posts"])
-    return f"{answer['answer']}\n\n{posts}" if posts else answer["answer"]
-
-
-def describe_posts(posts: list[dict[str, str]]) -> str:
-    """List the posts that an answer uses, in one line of Markdown.
-
-    Args:
-        posts: The posts with their titles and links.
-
-    Returns:
-        The line. Empty if the answer uses no post.
-    """
-    links = [write_link(post["title"], post["url"]) for post in posts]
-    return f"**Related posts:** {', '.join(links)}" if links else ""
+    return result.structured_content["answer"]
 
 
 def read_arguments(tool_call: ToolCall | InvalidToolCall) -> dict[str, Any]:

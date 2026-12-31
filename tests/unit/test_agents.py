@@ -501,30 +501,18 @@ def test_long_conversations_are_shortened() -> None:
 async def test_question_is_answered_by_the_blog(
     website, blog, model, is_signed_in
 ) -> None:
-    """The assistant's answer goes to the person as it is, with links to its posts."""
+    """The assistant's answer goes to the person as it is, without a second link."""
     if not is_signed_in:
         website.headers = {}
     model.agent = "reader"
     model.plan_call("ask_blog", {"question": "How long do refunds take?"})
     answer = await website.say("Refunds?")
-    assert answer["reply"] == (
-        "Refunds take 5 days.\n\n**Related posts:** "
-        "[(Test) First post](https://blog.example/posts/first-post)"
-    )
+    assert answer["reply"] == ANSWER["answer"]
     assert answer["needs_sign_in"] is False
     # The reader doesn't write the answer again.
     assert len(model.conversations) == 1
     await website.say("Thanks", answer["session_id"])
     assert "Refunds take 5 days." in model.conversations[-1][-2].text
-
-
-async def test_policy_answer_names_no_source(website, blog, model) -> None:
-    """Without a related post, there is only the answer."""
-    policy_answer = {**ANSWER, "related_posts": []}
-    blog.answers["/api/v1/chat"] = httpx.Response(200, json=policy_answer)
-    model.agent = "reader"
-    model.plan_call("ask_blog", {"question": "How long do refunds take?"})
-    assert (await website.say("Refunds?"))["reply"] == "Refunds take 5 days."
 
 
 async def test_reader_searches_only_with_the_rag(website, blog, model) -> None:
@@ -564,8 +552,7 @@ async def test_reader_finishes_other_parts(website, blog, model) -> None:
     model.plan_call("ask_blog", {"question": "How long do refunds take?"})
     model.plan_call("list_posts", {})
     reply = (await website.say("Refunds, and new posts?"))["reply"]
-    assert reply.startswith("Refunds take 5 days.\n\n**Related posts:**")
-    assert reply.endswith("\n\nDone")
+    assert reply == f"{ANSWER['answer']}\n\nDone"
     assert "Refunds take 5 days." in model.conversations[1][-1].text
 
 

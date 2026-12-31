@@ -239,7 +239,7 @@ def pass_on_answer(answer: str, call_id: str, is_complete: bool) -> dict[str, An
     cost of letting the reader write it again.
 
     Args:
-        answer: The answer with its related posts.
+        answer: The answer.
         call_id: The reader's call.
         is_complete: Whether the person asked for nothing else.
 
