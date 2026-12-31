@@ -1,6 +1,6 @@
 ---
 name: running-and-testing-mcp
-description: Gives the Docker commands to start, restart, check and test genai_blog_mcp, the MCP gateway and chat agents, and fixes for common problems. Use when starting the gateway, running Ruff or its tests, connecting Claude Desktop, or when tools or the chat don't answer.
+description: Starts, checks and tests genai_blog_mcp, the MCP gateway and chat agents, in Docker. Use when the user asks to run or restart the MCP, run its tests or Ruff, or connect Claude Desktop, or when the blog tools are missing or the chat gives an error.
 ---
 
 # Run and test the gateway and the agents
@@ -16,7 +16,7 @@ docker compose run --rm --build tests         # Ruff and all tests
 - Code isn't reloaded by itself, so build again after every change.
 - The blog API must be running, and `ask_blog` also needs `CHAT_ENABLED=true` in the `.env` of `genai_blog`.
 - The integration tests only read from the blog, and are skipped when it isn't running.
-- Run the tests before every commit.
+- Run the tests before every commit. If one fails, fix the cause and run them again until all pass.
 
 If Ruff complains about the format, let it fix the files:
 

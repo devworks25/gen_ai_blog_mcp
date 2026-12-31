@@ -1,6 +1,6 @@
 ---
 name: changing-chat-agents
-description: Explains how to change the LangGraph agents behind the website's chat in genai_blog_mcp, such as giving an agent a new ability, changing a prompt or adding an agent. Use for any work on the supervisor, reader, writer, reviewer or manager.
+description: Changes the LangGraph agents behind the website's chat in genai_blog_mcp. Use when the user wants the chat to do something new, answer differently or use another prompt, asks for a new agent, or mentions the supervisor, reader, writer, reviewer or manager. For the look of the chat window, use changing-chat-window instead.
 ---
 
 # Change the chat agents

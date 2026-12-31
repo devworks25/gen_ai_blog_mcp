@@ -1,6 +1,6 @@
 ---
 name: adding-mcp-tools
-description: Explains how to add or change an MCP tool, resource, prompt or server in genai_blog_mcp, the blog's MCP gateway. Use when Claude Desktop or the chat agents should be able to do something new with the blog.
+description: Adds or changes an MCP tool, resource, prompt or server in genai_blog_mcp, the blog's MCP gateway. Use when the user asks for a new MCP tool, or wants Claude Desktop or another AI app to do something new with the blog.
 ---
 
 # Add an MCP tool
