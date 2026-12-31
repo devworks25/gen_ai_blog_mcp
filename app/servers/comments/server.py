@@ -2,7 +2,7 @@
 
 from fastmcp import FastMCP
 
-from app.clients import blog_api
+from app.servers.comments import api
 from app.servers.comments.schemas import Comment
 from app.servers.posts.schemas import PostSlug
 
@@ -21,5 +21,5 @@ async def list_comments(slug: PostSlug) -> list[Comment]:
     Returns:
         The comments. Empty when nobody has commented.
     """
-    comments = await blog_api.fetch_comments(slug)
+    comments = await api.fetch_comments(slug)
     return [Comment.model_validate(comment) for comment in comments]

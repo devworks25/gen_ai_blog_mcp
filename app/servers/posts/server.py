@@ -2,7 +2,7 @@
 
 from fastmcp import FastMCP
 
-from app.clients import blog_api
+from app.servers.posts import api
 from app.servers.posts.schemas import (
     PageNumber,
     PageSize,
@@ -37,7 +37,7 @@ async def list_posts(
     Returns:
         One page of posts and the total number of posts.
     """
-    return PostList.model_validate(await blog_api.fetch_posts(page, page_size, tag))
+    return PostList.model_validate(await api.fetch_posts(page, page_size, tag))
 
 
 @server.tool(annotations=READ_ONLY)
@@ -61,7 +61,7 @@ async def search_posts(
     Returns:
         One page of matching posts and the total number of matches.
     """
-    answer = await blog_api.fetch_posts(page, page_size, tag, search)
+    answer = await api.fetch_posts(page, page_size, tag, search)
     return PostList.model_validate(answer)
 
 
@@ -75,7 +75,7 @@ async def get_post(slug: PostSlug) -> Post:
     Returns:
         The complete post, with its content in Markdown.
     """
-    return Post.model_validate(await blog_api.fetch_post(slug))
+    return Post.model_validate(await api.fetch_post(slug))
 
 
 # Resources: a person can attach them to a chat in their AI app.
@@ -88,7 +88,7 @@ async def read_latest_posts() -> str:
     Returns:
         The posts and the total number of posts.
     """
-    answer = await blog_api.fetch_posts(page=1, page_size=10)
+    answer = await api.fetch_posts(page=1, page_size=10)
     return PostList.model_validate(answer).model_dump_json()
 
 
@@ -102,5 +102,5 @@ async def read_post(slug: PostSlug) -> str:
     Returns:
         The title and the content.
     """
-    post = await blog_api.fetch_post(slug)
+    post = await api.fetch_post(slug)
     return f"# {post['title']}\n\n{post['content']}"

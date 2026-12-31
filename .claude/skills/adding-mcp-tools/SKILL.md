@@ -7,7 +7,7 @@ description: Adds or changes an MCP tool, resource, prompt or server in genai_bl
 
 Follow the rules in the `following-mcp-rules` skill. The blog API must already have a fitting endpoint. If not, add it in `genai_blog` first.
 
-1. Add the API call to `app/clients/blog_api.py`. Use `send_signed_in` if it acts for a person, and `send_request` if not.
+1. Add the API call to the area's `api.py` in `app/servers/<area>/`. Use `send_signed_in` if it acts for a person, and `send_request` if not.
 2. Add the function to the area's `server.py`, with `@server.tool(annotations=...)` above it. The annotations must say honestly whether it reads, adds or destroys, because AI apps use them to decide when to ask the person.
 3. Write the docstring for the AI: it reads it to choose the tool and fill in the values. Say what the tool does, when not to use it, and where each value comes from.
 4. Add a test in `tests/unit` with the stand-in `fake_blog`, and the tool's name to the list in `tests/unit/test_gateway.py`.

@@ -71,13 +71,13 @@ app/
     web.py             Puts the web addresses together
     registry.py        Lists the servers, and which need a sign-in
     audit.py           Logs which tool or resource was used
-  servers/             One folder per area. Its server.py holds the tools and resources.
-    posts/             server.py, schemas.py
-    comments/          server.py, schemas.py
-    writing/           server.py
-    assistant/         server.py
+  servers/             One folder per area. server.py holds the tools, api.py the API calls.
+    posts/             server.py, api.py, schemas.py
+    comments/          server.py, api.py, schemas.py
+    writing/           server.py, api.py
+    assistant/         server.py, api.py
   clients/
-    blog_api.py        The only code that calls the blog API
+    blog_api.py        Sends all requests to the blog API
   core/
     config.py          Settings, which Docker Compose takes from .env
     errors.py          The error whose message the AI assistant may see

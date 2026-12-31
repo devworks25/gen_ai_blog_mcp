@@ -8,8 +8,8 @@ description: Gives the coding rules, folder structure and settings of genai_blog
 ## Rules
 
 - **Agents live only in this project**, and reach the blog only through the MCP tools.
-- **One place for API calls.** Only `app/clients/blog_api.py` calls the blog API. Nothing here touches the database.
-- **One `server.py` per area.** Each `app/servers/<area>/` keeps its tools, resources and prompts together in it. Add a `schemas.py` only if it is needed.
+- **API calls stay with their area.** Each `app/servers/<area>/api.py` holds the area's blog API calls. All of them go out through `app/clients/blog_api.py`, which adds the token and handles errors. Nothing here touches the database.
+- **One `server.py` per area.** Each `app/servers/<area>/` keeps its tools, resources and prompts together in it, and its API calls in `api.py`. Add a `schemas.py` only if it is needed.
 - **No hardcoded settings.** Addresses, ports, model names and limits come from `.env`.
 - **Asking is free, changing needs a login.** Reading and `ask_blog` need no sign-in. Writing, editing, commenting, deleting and seeing one's own drafts do.
 - **Searches in the chat come from the RAG.** The reader agent answers every search and question with `ask_blog`, never with `search_posts`.
@@ -24,8 +24,8 @@ description: Gives the coding rules, folder structure and settings of genai_blog
 
 | Folder in `app/` | Holds |
 |---|---|
-| `servers/<area>/` | `posts`, `comments` and `assistant` need no sign-in, `writing` does |
-| `clients/` | The calls to the blog API |
+| `servers/<area>/` | The tools and API calls of one area. `posts`, `comments` and `assistant` need no sign-in, `writing` does |
+| `clients/` | Sends all requests to the blog API |
 | `agents/` | The website's chat agents, their prompts, conversations and approvals |
 | `gateway/` | Which servers are offered to whom, the log and the rate limit |
 | `auth/` | The Okta sign-in for Claude Desktop, and the token check for the web addresses |

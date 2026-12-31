@@ -5,7 +5,6 @@ from typing import Annotated
 from fastmcp import FastMCP
 from pydantic import Field
 
-from app.clients import blog_api
 from app.servers.comments.schemas import Comment
 from app.servers.posts.schemas import (
     PageNumber,
@@ -14,6 +13,7 @@ from app.servers.posts.schemas import (
     PostList,
     PostSlug,
 )
+from app.servers.writing import api
 
 # The limits are the same as in the blog API.
 PostId = Annotated[int, Field(ge=1, le=2**31 - 1)]
@@ -46,7 +46,7 @@ async def list_my_posts(page: PageNumber = 1, page_size: PageSize = 10) -> PostL
     Returns:
         One page of posts with their status, and the total number of posts.
     """
-    return PostList.model_validate(await blog_api.fetch_my_posts(page, page_size))
+    return PostList.model_validate(await api.fetch_my_posts(page, page_size))
 
 
 @server.tool(annotations=READS)
@@ -59,7 +59,7 @@ async def get_my_post(post_id: PostId) -> Post:
     Returns:
         The complete post, with its content in Markdown.
     """
-    return Post.model_validate(await blog_api.fetch_my_post(post_id))
+    return Post.model_validate(await api.fetch_my_post(post_id))
 
 
 @server.tool(annotations=ADDS)
@@ -80,7 +80,7 @@ async def create_post(
         The stored draft. Its ID is needed to change it with update_post.
     """
     post = {"title": title, "content": content, "summary": summary, "tags": tags or []}
-    return Post.model_validate(await blog_api.send_new_post(post))
+    return Post.model_validate(await api.send_new_post(post))
 
 
 @server.tool(annotations=DESTROYS)
@@ -106,7 +106,7 @@ async def update_post(
     Returns:
         The changed post.
     """
-    old_post = await blog_api.fetch_my_post(post_id)
+    old_post = await api.fetch_my_post(post_id)
     # The API replaces the whole post, so the old values must be sent too.
     post = {
         "title": old_post["title"],
@@ -120,7 +120,7 @@ async def update_post(
     for name, value in changes.items():
         if value is not None:
             post[name] = value
-    return Post.model_validate(await blog_api.send_changed_post(post_id, post))
+    return Post.model_validate(await api.send_changed_post(post_id, post))
 
 
 @server.tool(annotations=DESTROYS)
@@ -136,7 +136,7 @@ async def delete_post(post_id: PostId) -> str:
     Returns:
         A confirmation.
     """
-    await blog_api.delete_my_post(post_id)
+    await api.delete_my_post(post_id)
     return "The post was deleted."
 
 
@@ -151,4 +151,4 @@ async def add_comment(slug: PostSlug, body: CommentText) -> Comment:
     Returns:
         The stored comment. While is_hidden is true, it waits for approval.
     """
-    return Comment.model_validate(await blog_api.send_comment(slug, body))
+    return Comment.model_validate(await api.send_comment(slug, body))

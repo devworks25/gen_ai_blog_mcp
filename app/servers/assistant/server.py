@@ -5,7 +5,7 @@ from typing import Annotated
 from fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
-from app.clients import blog_api
+from app.servers.assistant import api
 
 # mask_error_details hides the text of unexpected errors from the AI assistant.
 server = FastMCP("Blog assistant", mask_error_details=True)
@@ -45,4 +45,4 @@ async def ask_blog(question: Question, session_id: SessionId | None = None) -> A
     Returns:
         The answer, the published posts that it uses, and the session_id.
     """
-    return Answer.model_validate(await blog_api.send_question(question, session_id))
+    return Answer.model_validate(await api.send_question(question, session_id))
