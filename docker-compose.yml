@@ -1,0 +1,29 @@
+# Every value comes from .env. ${NAME:?} is required: Docker Compose stops if it is missing.
+services:
+  gateway:
+    build:
+      context: .
+      target: gateway
+    # Claude Desktop finds the container by this name.
+    container_name: blog-mcp
+    ports:
+      - "${PUBLISH_HOST:?}:${MCP_PORT:?}:${MCP_PORT:?}"
+      - "${PUBLISH_HOST:?}:${OKTA_CALLBACK_PORT:?}:${OKTA_CALLBACK_PORT:?}"
+    env_file: .env
+    extra_hosts:
+      # Docker's name for this computer, where the blog API runs in its own containers.
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Runs only when asked: docker compose run --rm --build tests
+  tests:
+    profiles: ["tests"]
+    build:
+      context: .
+      target: tests
+    # The sample values, so the tests never get a real key.
+    env_file: .env.example
+    environment:
+      BLOG_API_URL: ${BLOG_API_URL:?}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
